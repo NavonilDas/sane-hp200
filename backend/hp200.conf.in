@@ -1,0 +1,8 @@
+# hp200.conf -- configuration for the HP ScanJet 200 backend
+#
+# The HP ScanJet 200 (USB 03f0:1c05) is detected automatically through
+# libusb. No device lines are required for normal operation.
+#
+# Uncomment the following line to restrict the backend to a specific USB
+# device (currently only the ScanJet 200 is supported):
+#usb 0x03f0 0x1c05

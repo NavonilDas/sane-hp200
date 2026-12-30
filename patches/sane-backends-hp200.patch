@@ -1,0 +1,170 @@
+diff --git a/acinclude.m4 b/acinclude.m4
+index 1219a6f..b537435 100644
+--- a/acinclude.m4
++++ b/acinclude.m4
+@@ -611,6 +611,13 @@ FILTERED_BACKENDS=""
+ for be in ${BACKENDS}; do
+   backend_supported="yes"
+   case $be in
++    hp200)
++    if test "${have_libusb1}" != "yes"; then
++      echo "*** $be requires libusb-1.0 - $DISABLE_MSG"
++      backend_supported="no"
++    fi
++    ;;
++
+     sp1130n)
+     case "$host_os" in
+       linux*) ;;
+diff --git a/backend/Makefile.am b/backend/Makefile.am
+index 1390bbf..19a8829 100644
+--- a/backend/Makefile.am
++++ b/backend/Makefile.am
+@@ -73,7 +73,7 @@ BACKEND_CONFS= abaton.conf agfafocus.conf apple.conf artec.conf \
+ 	       coolscan.conf dc210.conf dc240.conf dc25.conf \
+ 	       dell1600n_net.conf dmc.conf epjitsu.conf epson2.conf \
+ 	       epson.conf epsonds.conf escl.conf fujitsu.conf genesys.conf \
+-	       gphoto2.conf gt68xx.conf hp3900.conf hp4200.conf hp5400.conf \
++	       gphoto2.conf gt68xx.conf hp200.conf hp3900.conf hp4200.conf hp5400.conf \
+ 	       hp.conf hpsj5s.conf hs2p.conf ibm.conf kodak.conf kodakaio.conf\
+ 	       kvs1025.conf leo.conf lexmark.conf lexmark_x2600.conf \
+                ma1509.conf magicolor.conf \
+@@ -168,7 +168,7 @@ be_convenience_libs = libabaton.la libagfafocus.la \
+     libdc210.la libdc240.la libdell1600n_net.la \
+     libdmc.la libdll.la libdll_preload.la libepjitsu.la libepson.la \
+     libepson2.la libepsonds.la libescl.la libfujitsu.la libgenesys.la \
+-    libgphoto2_i.la libgt68xx.la libhp.la \
++    libgphoto2_i.la libgt68xx.la libhp.la libhp200.la \
+     libhp3500.la libhp3900.la libhp4200.la \
+     libhp5400.la libhp5590.la libhpljm1005.la \
+     libhpsj5s.la libhs2p.la libibm.la libkodak.la libkodakaio.la\
+@@ -203,7 +203,7 @@ be_dlopen_libs = libsane-abaton.la libsane-agfafocus.la \
+     libsane-dmc.la libsane-epjitsu.la libsane-epson.la \
+     libsane-epson2.la libsane-epsonds.la libsane-escl.la libsane-fujitsu.la \
+     libsane-genesys.la libsane-gphoto2.la libsane-gt68xx.la libsane-hp.la \
+-    libsane-hp3500.la libsane-hp3900.la libsane-hp4200.la \
++    libsane-hp200.la libsane-hp3500.la libsane-hp3900.la libsane-hp4200.la \
+     libsane-hp5400.la libsane-hp5590.la libsane-hpljm1005.la \
+     libsane-hpsj5s.la libsane-hs2p.la libsane-ibm.la libsane-kodak.la libsane-kodakaio.la\
+     libsane-kvs1025.la libsane-kvs20xx.la libsane-kvs40xx.la \
+@@ -870,6 +870,26 @@ EXTRA_DIST += hp.conf.in
+ # TODO: These should be moved to ../docs/hp; don't belong here.
+ EXTRA_DIST += hp.README hp.TODO
+ 
++libhp200_la_SOURCES = hp200.c hp200_data.h
++libhp200_la_CPPFLAGS = $(AM_CPPFLAGS) -DBACKEND_NAME=hp200
++
++nodist_libsane_hp200_la_SOURCES = hp200-s.c
++libsane_hp200_la_CPPFLAGS = $(AM_CPPFLAGS) -DBACKEND_NAME=hp200
++libsane_hp200_la_LDFLAGS = $(DIST_SANELIBS_LDFLAGS)
++libsane_hp200_la_LIBADD = $(COMMON_LIBS) \
++    libhp200.la \
++    ../sanei/sanei_init_debug.lo \
++    ../sanei/sanei_constrain_value.lo \
++    ../sanei/sanei_config.lo \
++    sane_strstatus.lo \
++    $(MATH_LIB) $(USB_LIBS) $(RESMGR_LIBS)
++EXTRA_DIST += hp200.conf.in hp200_gen_data.py \
++    hp200_data/hp_300.txt hp200_data/hp_300.bin \
++    hp200_data/hp_600.txt hp200_data/hp_600.bin \
++    hp200_data/hp_1200.txt hp200_data/hp_1200.bin \
++    hp200_data/hp_2400.txt hp200_data/hp_2400.bin \
++    hp200_data/boot.json hp200_data/LICENSE
++
+ libhp3500_la_SOURCES = hp3500.c
+ libhp3500_la_CPPFLAGS = $(AM_CPPFLAGS) -DBACKEND_NAME=hp3500
+ 
+diff --git a/backend/dll.conf.in b/backend/dll.conf.in
+index c6ec723..a615c19 100644
+--- a/backend/dll.conf.in
++++ b/backend/dll.conf.in
+@@ -40,6 +40,7 @@ genesys
+ #gphoto2
+ gt68xx
+ hp
++hp200
+ hp3500
+ hp3900
+ hp4200
+diff --git a/configure.ac b/configure.ac
+index c2957c5..98ad318 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -685,7 +685,7 @@ ALL_BACKENDS="abaton agfafocus apple artec artec_eplus48u as6e \
+         avision bh canon canon630u canon_dr canon_lide70 canon_pp cardscan \
+         coolscan coolscan2 coolscan3 dc25 dc210 dc240 \
+         dell1600n_net dmc epjitsu epson epson2 epsonds escl fujitsu \
+-        genesys gphoto2 gt68xx hp hp3500 hp3900 hp4200 hp5400 \
++        genesys gphoto2 gt68xx hp hp200 hp3500 hp3900 hp4200 hp5400 \
+         hp5590 hpsj5s hpljm1005 hs2p ibm kodak kodakaio kvs1025 kvs20xx \
+         kvs40xx leo lexmark lexmark_x2600 ma1509 magicolor \
+         matsushita microtek microtek2 mustek mustek_pp \
+diff --git a/doc/Makefile.am b/doc/Makefile.am
+index 33f511a..5e78ae1 100644
+--- a/doc/Makefile.am
++++ b/doc/Makefile.am
+@@ -35,7 +35,7 @@ BACKEND_5MANS = sane-abaton.5 sane-agfafocus.5 sane-apple.5 sane-as6e.5 \
+ 	sane-ma1509.5 sane-ibm.5 sane-hp5400.5 sane-plustek_pp.5 sane-u12.5 \
+ 	sane-niash.5 sane-sm3840.5 sane-genesys.5 sane-hp4200.5 \
+ 	sane-mustek_usb2.5 sane-hp3500.5 sane-pixma.5 sane-stv680.5 \
+-	sane-hp5590.5 sane-hpljm1005.5 sane-cardscan.5 sane-hp3900.5 \
++	sane-hp5590.5 sane-hpljm1005.5 sane-hp200.5 sane-cardscan.5 sane-hp3900.5 \
+ 	sane-epjitsu.5 sane-hs2p.5 sane-canon_dr.5 sane-xerox_mfp.5 \
+ 	sane-rts8891.5 sane-coolscan3.5 sane-kvs1025.5 sane-kvs20xx.5 \
+ 	sane-kvs40xx.5 sane-p5.5 sane-magicolor.5 sane-lexmark_x2600.5
+@@ -61,7 +61,7 @@ EXTRA_DIST += sane-abaton.man sane-agfafocus.man sane-apple.man sane-as6e.man \
+ 	sane-u12.man sane-niash.man sane-sm3840.man sane-genesys.man \
+ 	sane-hp4200.man sane-mustek_usb2.man sane-hp3500.man \
+ 	sane-pixma.man sane-stv680.man sane-hp5590.man sane-hpljm1005.man \
+-	sane-cardscan.man sane-hp3900.man sane-epjitsu.man sane-hs2p.man \
++	sane-hp200.man sane-cardscan.man sane-hp3900.man sane-epjitsu.man sane-hs2p.man \
+ 	sane-canon_dr.man sane-xerox_mfp.man sane-rts8891.man \
+ 	sane-coolscan3.man sane-kvs1025.man sane-kvs20xx.man sane-kvs40xx.man \
+ 	sane-p5.man sane-magicolor.man sane-lexmark_x2600.man
+@@ -126,6 +126,7 @@ BEDOCS += plustek/FAQ \
+   plustek/Plustek-PARPORT.changes plustek/Plustek-PARPORT.txt \
+   plustek/Plustek-USB-TODO.txt plustek/Plustek-USB.changes \
+   plustek/Plustek-USB.txt
++BEDOCS += hp200/README.md
+ BEDOCS += saned/saned.install.md
+ BEDOCS += sp1130n/README.md sp1130n/PROTOCOL.md
+ BEDOCS += sceptre/s1200.txt
+@@ -160,7 +161,8 @@ DESC_FILES = descriptions/abaton.desc descriptions/agfafocus.desc \
+   descriptions/epjitsu.desc descriptions/epson2.desc descriptions/epson.desc \
+   descriptions/epsonds.desc descriptions/escl.desc \
+   descriptions/fujitsu.desc descriptions/genesys.desc \
+-  descriptions/gphoto2.desc descriptions/gt68xx.desc descriptions/hp3500.desc \
++  descriptions/gphoto2.desc descriptions/gt68xx.desc descriptions/hp200.desc \
++  descriptions/hp3500.desc \
+   descriptions/hp3900.desc descriptions/hp4200.desc descriptions/hp5400.desc \
+   descriptions/hp5590.desc descriptions/hp.desc descriptions/hpljm1005.desc \
+   descriptions/hpsj5s.desc descriptions/hs2p.desc descriptions/ibm.desc \
+diff --git a/po/POTFILES.in b/po/POTFILES.in
+index abd2a50..90af660 100644
+--- a/po/POTFILES.in
++++ b/po/POTFILES.in
+@@ -37,6 +37,7 @@ backend/gt68xx.c
+ backend/gt68xx_low.h
+ backend/hp-option.c
+ backend/hp-option.h
++backend/hp200.c
+ backend/hp3500.c
+ backend/hp3900_sane.c
+ backend/hp5400_sane.c
+diff --git a/tools/Makefile.am b/tools/Makefile.am
+index 76cf075..0b0b124 100644
+--- a/tools/Makefile.am
++++ b/tools/Makefile.am
+@@ -7,7 +7,11 @@
+ AM_CPPFLAGS += -I. -I$(srcdir) -I$(top_builddir)/include \
+  -I$(top_srcdir)/include $(USB_CFLAGS)
+ 
+-CPPFLAGS_FOR_BUILD += -I. -I$(srcdir) -I$(top_builddir)/include \
++CPPFLAGS_FOR_BUILD = -DPATH_SANE_CONFIG_DIR=\"$(configdir)\" \
++ -DPATH_SANE_DATA_DIR=\"$(datadir)\" \
++ -DPATH_SANE_LOCK_DIR=\"$(locksanedir)\" \
++ -DV_MAJOR=${V_MAJOR} -DV_MINOR=${V_MINOR} \
++ -I. -I$(srcdir) -I$(top_builddir)/include \
+  -I$(top_srcdir)/include $(USB_CFLAGS)
+ 
+ bin_PROGRAMS = sane-find-scanner gamma4scanimage

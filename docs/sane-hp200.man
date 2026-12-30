@@ -1,0 +1,131 @@
+.TH sane\-hp200 5 "30 Dec 2026" "@PACKAGEVERSION@" "SANE Scanner Access Now Easy"
+.IX sane\-hp200
+.SH NAME
+sane\-hp200 \- SANE backend for the HP ScanJet 200 flatbed scanner
+.SH DESCRIPTION
+The
+.B sane\-hp200
+library implements a SANE (Scanner Access Now Easy) backend for the
+HP ScanJet 200 USB flatbed scanner, USB ID 03f0:1c05.
+The scanner uses a Genesys GL843U2/GL848+ imaging controller with a
+vendor-specific USB protocol.
+.PP
+The backend drives the scanner directly through libusb. It supports color
+and grayscale scans at 75, 100, 150, 200, 300, 600, 1200 and 2400 dpi.
+The lower resolutions are produced by averaging an integer multiple of a
+300, 600 or 1200 dpi hardware pass.
+The scan area can be restricted with the standard SANE top-left and
+bottom-right geometry options; cropping is done in software after the raw
+frame has been captured.
+.PP
+The CIS sensor has significant per-column sensitivity and dark-level
+variation, which appears as vertical bands and a colour cast until it is
+corrected. The backend supports flat-field shading calibration and applies
+the saved profiles automatically. Calibration is performed once per
+hardware pass with a clean white A4 sheet covering the glass:
+.PP
+.RS
+.nf
+scanimage \-d hp200:usb \-\-resolution 300 \-\-calibrate \-n
+.fi
+.RE
+.PP
+This runs a short lamp-off pass and a short white pass, then stores a
+profile. Use 300 for scans at 75, 100, 150 and 300 dpi, and calibrate 600,
+1200 and 2400 separately if those resolutions are used. Profiles are stored
+under
+.I $XDG_CONFIG_HOME/sane/hp200
+or
+.IR $HOME/.config/sane/hp200 .
+.PP
+Without a profile for the selected pass, the backend falls back to
+automatic percentile levels and sRGB encoding, which still works but leaves
+the vertical banding visible.
+.SH OPTIONS
+The backend exposes the standard SANE scan options:
+.TP
+.B mode
+Color or Gray.
+.TP
+.B resolution
+75, 100, 150, 200, 300, 600, 1200 or 2400 dpi.
+.TP
+.B top-left-x, top-left-y, bottom-right-x, bottom-right-y
+Scan area in millimetres. The bed width is 218 mm and the bed height is
+297 mm.
+.TP
+.B calibrate
+Button option. Captures dark and white references for the currently
+selected resolution. Place a clean, flat white A4 sheet directly on the
+glass and close the lid before invoking it. Use
+.B \-n
+(\-\-dont\-scan) with
+.B scanimage
+when only calibrating.
+.SH CONFIGURATION
+The
+.I @CONFIGDIR@/hp200.conf
+file is read when the backend is loaded. Device detection is automatic, so
+the file may be empty apart from comments.
+.SH FILES
+.TP
+.I @CONFIGDIR@/hp200.conf
+The backend configuration file (see also the description of
+.B SANE_CONFIG_DIR
+below).
+.TP
+.I @LIBDIR@/libsane\-hp200.a
+The static library implementing this backend.
+.TP
+.I @LIBDIR@/libsane\-hp200.so
+The shared library implementing this backend (present on systems that
+support dynamic loading).
+.SH ENVIRONMENT
+.TP
+.B SANE_CONFIG_DIR
+This environment variable specifies the list of directories that may
+contain the configuration file. On UNIX systems, the directories are
+separated by a colon (`:'). If this variable is not set, the configuration
+file is searched in two default directories: first, the current working
+directory (".") and then in
+.IR @CONFIGDIR@ .
+If the value of the environment variable ends with the directory separator
+character, then the default directories are searched after the explicitly
+specified directories. For example, setting
+.B SANE_CONFIG_DIR
+to "/tmp/config:" would result in directories
+.IR "tmp/config" ,
+.BR "." ,
+and
+.I "@CONFIGDIR@"
+being searched (in this order).
+.TP
+.B SANE_HP200_SHADING_DIR
+Overrides the directory used for shading profiles.
+.TP
+.B SANE_DEBUG_HP200
+If the library was compiled with debug support enabled, this environment
+variable controls the debug level for this backend. Higher values produce
+more verbose output. A value of 3 or 4 shows the USB capture progress, and
+a value of 128 or more requests all debug output.
+.SH RESTRICTIONS
+Only the HP ScanJet 200 (03f0:1c05) is supported.
+The scanner must be accessible by the user running the SANE frontend; on
+Linux this usually means a udev rule granting read and write access to the
+USB device node, or running the frontend as root.
+.PP
+The raw frame is buffered in a temporary file, so a 2400 dpi full-page scan
+needs several gigabytes of free space in the temporary directory.
+.SH SEE ALSO
+.BR sane (7),
+.BR scanimage (1),
+.BR sane\-usb (5)
+.SH AUTHOR
+Implemented for SANE by reverse engineering the HP ScanJet 200 Windows
+driver and using the protocol captures from the open-source
+kropochev/scanjet200 project.
+.SH BUGS
+A shading profile belongs to one scanner unit and one hardware pass; if the
+scanner is replaced or the scan head is serviced, run calibration again.
+Warm-up rows near the top of the page can be slightly darker than the rest
+of the scan.
